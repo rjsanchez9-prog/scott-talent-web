@@ -486,6 +486,10 @@ footer details div{margin-top:10px;display:grid;gap:8px;max-width:70ch}
         <h3>¡Solicitud enviada!</h3>
         <p>Gracias. Hemos recibido la candidatura de tu escuela. A partir del 7 de diciembre contactaremos con las escuelas candidatas.</p>
       </div>
+      <div class="done" id="cerrada" role="status">
+        <h3>Convocatoria cerrada</h3>
+        <p>El plazo de solicitudes terminó el 6 de diciembre a las 23:59. Si tienes alguna duda, escríbenos a <a href="mailto:hola@scotttalent.es">hola@scotttalent.es</a>.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -566,14 +570,23 @@ footer details div{margin-top:10px;display:grid;gap:8px;max-width:70ch}
   };
 
   /* Cuenta atrás */
-  var end=new Date(CONFIG.cierre).getTime(),cd=document.getElementById('countdown');
+  var end=new Date(CONFIG.cierre).getTime(),cd=document.getElementById('countdown'),reloj;
   function tick(){
     var ms=end-Date.now();
-    if(ms<=0){cd.style.display='none';document.getElementById('close-text').textContent='La convocatoria está cerrada';return}
+    if(ms<=0){clearInterval(reloj);cerrar();return}
     var s=Math.floor(ms/1000),v={d:Math.floor(s/86400),h:Math.floor(s%86400/3600),m:Math.floor(s%3600/60),s:s%60};
     for(var k in v){cd.querySelector('[data-u="'+k+'"]').textContent=String(v[k]).padStart(2,'0')}
   }
-  tick();setInterval(tick,1000);
+  /* Al llegar el cierre el formulario desaparece y no se puede enviar nada más. */
+  function cerrar(){
+    cd.style.display='none';document.getElementById('close-text').textContent='La convocatoria está cerrada';
+    document.getElementById('sticky-cta').style.display='none';
+    var cta=document.querySelector('.cta-row .btn');if(cta)cta.textContent='Convocatoria cerrada';
+    if(document.getElementById('done').style.display==='block')return;
+    var intro=document.querySelector('#solicitud .sec-head p:not(.eyebrow)');if(intro)intro.style.display='none';
+    document.getElementById('form').style.display='none';document.getElementById('cerrada').style.display='block';
+  }
+  reloj=setInterval(tick,1000);tick();
 
   /* Provincias */
   var prov='A Coruña,Álava,Albacete,Alicante,Almería,Asturias,Ávila,Badajoz,Barcelona,Bizkaia,Burgos,Cáceres,Cádiz,Cantabria,Castellón,Ceuta,Ciudad Real,Córdoba,Cuenca,Gipuzkoa,Girona,Granada,Guadalajara,Huelva,Huesca,Illes Balears,Jaén,La Rioja,Las Palmas,León,Lleida,Lugo,Madrid,Málaga,Melilla,Murcia,Navarra,Ourense,Palencia,Pontevedra,Salamanca,Santa Cruz de Tenerife,Segovia,Sevilla,Soria,Tarragona,Teruel,Toledo,Valencia,Valladolid,Zamora,Zaragoza'.split(',');
@@ -632,6 +645,7 @@ footer details div{margin-top:10px;display:grid;gap:8px;max-width:70ch}
 
   /* Envío con comprobación: tras enviar, se pregunta a Google si la solicitud ha llegado de verdad. */
   function send(){
+    if(Date.now()>=end){cerrar();top();return}
     var id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
     var d={enviado:new Date().toISOString(),total_chavales:sumCats(),id_envio:id};
     new FormData(form).forEach(function(v,k){d[k]=d[k]?d[k]+', '+v:v});
@@ -648,7 +662,7 @@ footer details div{margin-top:10px;display:grid;gap:8px;max-width:70ch}
   function comprobar(id,intentos,ok,ko){
     var cb='stOk'+id.replace(/[^a-z0-9]/gi,'')+intentos,sc=document.createElement('script'),hecho=false;
     var fin=function(){hecho=true;try{delete window[cb]}catch(e){window[cb]=undefined}sc.remove()};
-    window[cb]=function(r){fin();if(r&&r.ok)ok();else if(intentos>1)setTimeout(function(){comprobar(id,intentos-1,ok,ko)},1500);else ko()};
+    window[cb]=function(r){fin();if(r&&r.ok)ok();else if(r&&r.cerrada){cerrar();top()}else if(intentos>1)setTimeout(function(){comprobar(id,intentos-1,ok,ko)},1500);else ko()};
     sc.onerror=function(){if(!hecho){fin();ok()}};
     setTimeout(function(){if(!hecho){fin();ok()}},10000);
     sc.src=CONFIG.endpoint+'?accion=comprobar&id='+encodeURIComponent(id)+'&callback='+cb;
